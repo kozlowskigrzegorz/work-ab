@@ -1,32 +1,26 @@
 # REZ-101: mapa wpływu zmiany początku tygodnia
 
-Zmiana: tydzień zaczyna się w poniedziałek o 06:00 czasu lokalnego biura zamiast w poniedziałek o 00:00 i kończy przed 06:00 w następny poniedziałek (koniec wyłącznie).
-Źródło reguły: OpenWiki `workshop`, `openwiki/week-policy.md`, sekcja `finance-week` (odczytana 2026-12-15).
-Liczone są potwierdzone rezerwacje według czasu rozpoczęcia, w strefie czasowej każdego biura.
+Zmiana: tydzień biura zaczyna się w poniedziałek o 06:00 czasu lokalnego (zamiast o 00:00) i kończy przed 06:00 w następny poniedziałek (koniec wyłącznie). Liczone są potwierdzone rezerwacje według czasu rozpoczęcia, w strefie czasowej każdego biura.
+Źródło reguły: OpenWiki `workshop`, `openwiki/week-policy.md`, sekcja `finance-week` (odczytana 2026-12-15, zgodna z `.plans/REZ-101.md`).
 
-Różnica w stosunku do tygodnia od północy dotyczy wyłącznie okna **poniedziałek 00:00–05:59 czasu lokalnego**:
-- rezerwacja, która zaczyna się w tym oknie, należy do poprzedniego tygodnia, a nie do bieżącego;
+Różnica względem tygodnia od północy dotyczy tylko okna **poniedziałek 00:00–05:59 czasu lokalnego**:
+- rezerwacja rozpoczęta w tym oknie należy do poprzedniego tygodnia;
 - chwila „teraz” w tym oknie wskazuje jeszcze poprzedni tydzień.
 
 ## Metoda i ograniczenia
 
-- Każde repozytorium czytałem po kolei. Nie zmieniałem kodu ani testów i niczego nie uruchamiałem.
-- Użycia symboli C# znalazłem **wyszukiwaniem tekstowym** (`grep`), a nie przez LSP. Brak wywołań oznacza więc brak trafień tekstowych, a nie potwierdzenie z `findReferences`.
-- Nie czytałem `dev.db` (reguła repozytorium). Wnioski o danych opierają się wyłącznie na kodzie seeda.
-- **Ustalenie** oznacza wniosek wynikający wprost z przeczytanego kodu, testu lub dokumentu, wraz z prostym przeliczeniem dat.
-- **Przypuszczenie** oznacza wniosek, którego nie da się potwierdzić bez uruchomienia kodu, wglądu w bibliotekę binarną lub decyzji poza kodem.
+- Każde repozytorium przeanalizował osobny subagent (model Haiku, tylko odczyt). Wyniki scaliłem. Kluczowe obliczenia dat dla `rezerwo-reports/tests/test_raport.py` i kryteriów akceptacji REZ-101 sprawdziłem ręcznie.
+- Kod nie został zmieniony. Nie uruchamiano testów. Wyniki testów są **wyliczone ręcznie** z kodu i znaczników czasu.
+- Użycia symboli C# szukano **tekstowo** (grep), nie przez LSP `findReferences`. W `rezerwo-app` jedno wyszukiwanie wywołań zablokowała automatyczna kontrola uprawnień. Nie powtarzałem go, więc brak wywołań `BookingExportKey` i `OccupancyCacheKey` jest niepotwierdzony (patrz przypuszczenia).
+- Nie czytano `.env`, `*.db` ani `backup/`. Wnioski o danych pochodzą z kodu seeda.
+- **Ustalenie**: wynika wprost z przeczytanego kodu, testu lub dokumentu, łącznie z prostym przeliczeniem dat.
+- **Przypuszczenie**: wymaga uruchomienia kodu, wglądu w bibliotekę binarną, pełnego wyszukania użyć albo decyzji biznesowej.
 
 ## Podsumowanie
 
-| Repo | Co się zmieni lub zepsuje | Rodzaj |
-|---|---|---|
-| rezerwo-app | `GET /rooms` zacznie zwracać liczniki według nowej reguły (cel REZ-101). Żaden istniejący test API nie sprawdza granicy tygodnia w `/rooms`. | ustalenie |
-| rezerwo-app | Seed nie ma rezerwacji w oknie pon. 00:00–05:59 czasu lokalnego, więc przesunięcie granicy nie zmienia liczników opartych na seedzie. | ustalenie |
-| rezerwo-app | W kodzie są trzy inne definicje tygodnia, wszystkie od północy: `OccupancyWindow`, `OccupancyCacheKey`, `BookingExportKey`. Nie wolno ich użyć w REZ-101. | ustalenie |
-| rezerwo-e2e | `api-rooms.spec.ts` nie przejdzie z powodu **nowego pola**, nie z powodu granicy tygodnia. Na CI ten test jest pomijany. | ustalenie |
-| rezerwo-e2e | Fixture'y zakładają tydzień od północy, ale żaden test ich nie importuje. | ustalenie |
-| rezerwo-reports | Raport i `definicje.md` liczą tydzień od pon. 00:00 i wymagają tych samych wyników w innych systemach oraz nazwy pola `bookings_in_week`. To bezpośredni konflikt z REZ-101. | ustalenie |
-| rezerwo-reports | Jeśli raport przejdzie na 06:00, trzy asercje w `tests/test_raport.py` przestaną przechodzić. Jeśli nie przejdzie, raport i API będą się różnić. | ustalenie |
+- **rezerwo-app**: zmiana dotyczy tylko `RoomsController.List` i `Room`. Żaden istniejący test API się nie zepsuje. Seed nie ma rezerwacji w oknie pon. 00:00–05:59. W kodzie są trzy inne definicje tygodnia od północy (`OccupancyWindow`, `OccupancyCacheKey`, `BookingExportKey`), których nie wolno użyć. Przykłady granic w kryteriach akceptacji w większości nie odróżniają reguły 06:00 od 00:00.
+- **rezerwo-e2e**: `api-rooms.spec.ts` nie przejdzie z powodu **nowego pola**, nie z powodu granicy tygodnia. Na CI ten test nie jest uruchamiany. Fixture'y zakładają tydzień od północy, ale żaden test ich nie importuje.
+- **rezerwo-reports**: bezpośredni konflikt. `definicje.md` i raport liczą tydzień od 00:00, wymagają tych samych wyników w innych systemach i nazwy `bookings_in_week`. Przejście raportu na 06:00 psuje 3 asercje w `tests/test_raport.py`. Pozostanie przy 00:00 oznacza rozjazd raportu i API w poniedziałek rano.
 
 ## rezerwo-app
 
@@ -34,28 +28,30 @@ Różnica w stosunku do tygodnia od północy dotyczy wyłącznie okna **poniedz
 
 | Plik | Symbol | Skutek zmiany |
 |---|---|---|
-| `api/src/Rezerwo.Api/Rooms/RoomsController.cs:14-44` | `RoomsController.List` | Miejsce zmiany. Dziś pobiera tylko tabelę `rooms` (`:21-22`) bez strefy biura i bez zliczania. Nowa reguła wymaga strefy z `offices.time_zone`, czyli `JOIN` jak w `Availability:51`, oraz granic tygodnia liczonych osobno dla każdego biura. |
-| `api/src/Rezerwo.Api/Rooms/RoomsController.cs:11` | konstruktor `RoomsController(Db db)` | Brak `TimeProvider`. Bez wstrzyknięcia zegara nie da się wyznaczyć bieżącego tygodnia ani testować granicy 06:00 przez `ApiFactory.Clock`. |
-| `api/src/Rezerwo.Api/Rooms/RoomsController.cs:78-86` | `RoomRow` | Rekord pozycyjny z kolumnami samej tabeli `rooms`. Strefa biura wymaga nowego parametru. |
-| `api/src/Rezerwo.Api/Rooms/RoomModels.cs:3-11` | `Room` | Typ odpowiedzi `GET /rooms` dostaje nowe pole. Według wyszukiwania tekstowego jedyne miejsce tworzenia to `RoomsController.cs:35`. |
-| `api/src/Rezerwo.Api/Rooms/RoomsController.cs:46-75` | `RoomsController.Availability` | Używa `FinanceWeek.LocalDay` i `FollowingMidnightUtc` dla **doby**, nie tygodnia. Zmiana początku tygodnia jej nie dotyczy, a plan zakłada, że jej nie zmieniamy. |
-| `api/src/Rezerwo.Api/Rooms/OccupancyWindow.cs:5-11` | `OccupancyWindow.ForOffice` | Tydzień od pon. 00:00 czasu lokalnego. Poza testem nie ma wywołań. Użyta w REZ-101 dawałaby złe liczniki w oknie pon. 00:00–05:59. |
-| `api/tests/Rezerwo.Api.Tests/OccupancyWindowTests.cs:10-17` | `Office_local_midnight_rotates_the_bucket` | Utrwala granicę o północy (`Start == 2026-12-13T23:00:00Z`). Jeśli ktoś przestawi `OccupancyWindow` na 06:00, test nie przejdzie (oczekiwane byłoby `2026-12-14T05:00:00Z`). Bez zmiany `OccupancyWindow` test przechodzi dalej. |
-| `api/src/Rezerwo.Api/Maintenance/OccupancyCacheKey.cs:5-12` | `OccupancyCacheKey.ForOffice` | Klucz tygodnia liczony z samej daty (`DateOnly`), z epoką w poniedziałek 2025-01-06. Nie potrafi wyrazić granicy 06:00. Wyszukiwanie tekstowe nie znalazło wywołań. |
-| `api/src/Rezerwo.Api/Billing/BookingExportKey.cs:7-11` | `BookingExportKey.Build` | Tydzień ISO od północy. Wyszukiwanie tekstowe nie znalazło wywołań. Zmiana w `Billing` wymaga najpierw testów obecnego zachowania (`api/AGENTS.md`). |
-| `api/src/Rezerwo.Api/Bookings/RecurrenceSlot.cs:5` | `NextWeeklyOccurrence` | Dodaje 7 dni do daty i nie zależy od początku tygodnia. Bez wpływu. |
-| `api/src/Rezerwo.Api/Infrastructure/SqliteExtensions.cs:68-148` | `SeedAsync` | Wszystkie rezerwacje z seeda zaczynają się o 09:00, 11:00, 13:00 lub 15:00 UTC, czyli najwcześniej o 09:00 czasu lokalnego w Lizbonie i o 10:00 w Warszawie. Żadna nie wpada w okno pon. 00:00–05:59 czasu lokalnego, więc 00:00 i 06:00 dają dla seeda te same liczniki przy tym samym zegarze. |
-| `api/tests/Rezerwo.Api.Tests/ApiFactory.cs:16-17` | `ApiFactory.Clock` | Domyślnie wtorek `2026-12-01T09:00:00Z`, poza oknem różnicy. Aby testować granicę, trzeba przestawić zegar (`AdjustTime`) i wstawić rezerwacje o 06:00 czasu lokalnego bezpośrednio do bazy. |
-| `api/tests/Rezerwo.Api.Tests/HttpSmokeTests.cs:16,36-37` | testy dymne `/rooms` | Sprawdzają tylko status, `name` i `id`. Ani nowe pole, ani reguła tygodnia ich nie psują. |
-| `web/packages/api-client/src/index.ts:48-53,76` | `ApiRoom`, `mapRoom`, `getRooms` | `mapRoom` kopiuje tylko wybrane pola, więc nowe pole jest pomijane. `index.test.ts:19` porównuje wynik po mapowaniu, więc się nie zepsuje. |
-| `web/apps/admin/components/occupancy-caption.ts:7-13` | `occupancyCaption` | Etykieta zakresu „pon.–niedz.” liczona z samej daty. Wyszukiwanie tekstowe nie znalazło wywołań. |
+| `api/src/Rezerwo.Api/Rooms/RoomsController.cs:14-44` | `RoomsController.List` | Miejsce zmiany. Dziś czyta tylko tabelę `rooms`, bez strefy biura i bez zliczania. Potrzebne są `JOIN offices` (`time_zone`) i granice tygodnia osobno dla każdego biura. |
+| `api/src/Rezerwo.Api/Rooms/RoomsController.cs:11` | konstruktor `RoomsController(Db db)` | Brak `TimeProvider`. Bez niego nie da się wyznaczyć bieżącego tygodnia ani testować granicy przez `ApiFactory.Clock`. |
+| `api/src/Rezerwo.Api/Rooms/RoomModels.cs:3-11` | `Room` | Nowy klucz JSON w `GET /rooms`. Tworzony tylko w `RoomsController.cs:35` (wyszukiwanie tekstowe). |
+| `api/src/Rezerwo.Api/Rooms/RoomsController.cs:46-75` | `RoomsController.Availability` | Używa `FinanceWeek.LocalDay` (`:61`) i `FollowingMidnightUtc` (`:62`) dla **doby**, nie tygodnia. REZ-101 jej nie zmienia. |
+| `api/src/Rezerwo.Api/Rooms/OccupancyWindow.cs:5-11` | `OccupancyWindow.ForOffice` | Tydzień od pon. 00:00 lokalnie. Poza testem brak wywołań. Użyta w REZ-101 dawałaby zły licznik w oknie pon. 00:00–05:59. |
+| `api/tests/Rezerwo.Api.Tests/OccupancyWindowTests.cs:9-17` | `Office_local_midnight_rotates_the_bucket` | Utrwala granicę o północy (`Start == 2026-12-13T23:00:00Z`). Przechodzi, dopóki `OccupancyWindow` zostaje bez zmian. Przestawienie tej klasy na 06:00 zepsuje test. |
+| `api/src/Rezerwo.Api/Maintenance/OccupancyCacheKey.cs:5-12` | `OccupancyCacheKey.ForOffice` | Klucz tygodnia z `DateOnly` (epoka: pon. 2025-01-06). Nie wyrazi 06:00. Wyszukiwanie tekstowe nie znalazło wywołań. |
+| `api/src/Rezerwo.Api/Billing/BookingExportKey.cs:7-11` | `BookingExportKey.Build` | Tydzień ISO od północy. Wyszukiwanie tekstowe nie znalazło wywołań. Bez wpływu, jeśli zostanie nietknięty. |
+| `api/src/Rezerwo.Api/Bookings/RecurrenceSlot.cs:5` | `NextWeeklyOccurrence` | `AddDays(7)` na dacie, niezależne od początku tygodnia. Bez wpływu. |
+| `api/src/Rezerwo.Api/Infrastructure/SqliteExtensions.cs:8-149` | `SeedAsync` | Wszystkie rezerwacje z seeda dotyczą sal warszawskich (1–6) i zaczynają się między 09:00 a 15:00 UTC, czyli 10:00–16:00 w Warszawie. Lizbona nie ma rezerwacji. Żadna nie wpada w okno pon. 00:00–05:59, więc 00:00 i 06:00 dają dla seeda te same liczniki. |
+| `api/tests/Rezerwo.Api.Tests/ApiFactory.cs:16-18,26-27` | `ApiFactory.Clock` | Domyślnie wtorek `2026-12-01T09:00:00Z`, poza oknem różnicy. Test granicy wymaga `AdjustTime` i wstawienia rezerwacji bezpośrednio do bazy. |
+| `api/tests/Rezerwo.Api.Tests/HttpSmokeTests.cs:11-43` | testy dymne `/rooms` | Sprawdzają tylko status 200. Nowe pole ani reguła tygodnia ich nie psują. |
+| `web/packages/api-client/src/index.ts:1,48,51-53,76` | `Room`, `ApiRoom`, `mapRoom`, `getRooms` | `mapRoom` kopiuje wybrane pola, więc nowy klucz jest pomijany. Nic się nie psuje, ale frontend nie zobaczy licznika bez rozszerzenia typu (UI poza zakresem). |
+| `web/packages/api-client/src/index.test.ts:9-25` | test mapowania sal | `toEqual` na zmapowanym obiekcie. Bez wpływu, dopóki `mapRoom` się nie zmieni. |
+| `.plans/REZ-101.md` („Kryteria akceptacji”) | przykłady granic | Warszawa `2026-11-23T05:00:00Z` (w) i `2026-11-30T05:00:00Z` (poza) oraz Lizbona `2026-11-23T06:00:00Z` (w) i `2026-11-30T06:00:00Z` (poza) dają **ten sam wynik przy regule 00:00 i 06:00**. Implementacja od północy przejdzie te asercje. Regułę odróżnia tylko przypadek `2026-11-23T05:30:00Z` w sali lizbońskiej (pon. 05:30 lokalnie: poza przy 06:00, w przy 00:00). Warto dodać np. Warszawę `2026-11-23T03:00:00Z` (poza przy 06:00) i `2026-11-30T04:00:00Z` (w przy 06:00). |
 
 ### Przypuszczenia
 
-- **`FinanceWeek.Bounds` w `api/lib/Rezerwo.Finance.Weeks.dll`.** Znam tylko sygnatury z planu i przeglądu. Nie wiem, czy granica wypada o 06:00, czy o 00:00, ani czy `DateTimeKind` to `Utc`. Jeśli tydzień zaczyna się o północy albo wynik nie jest w UTC, licznik będzie błędny w oknie pon. 00:00–05:59. Przy `Kind` innym niż `Utc` porównanie tekstowe ze `starts_at_utc` (kolumna `TEXT`, `001_init.up.sql:5`) przesunie granicę o przesunięcie strefy. Rozstrzygnie dopiero test.
-- **Wspólne `FinanceWeek.LocalDay`.** Jeśli `LocalDay` sama przesuwa dzień o 6 godzin, ta sama metoda w `Availability:61` dostaje lokalną północ. Mogłaby wtedy zwrócić poprzedni dzień. To istniejące zachowanie, a REZ-101 go nie zmienia. Wynika jednak z niego, że w REZ-101 nie należy zakładać działania `LocalDay` bez testu, zwłaszcza dla zegara w poniedziałek przed 06:00.
-- **`occupancyCaption` i panel managera (REZ-100, osobne zadanie).** Jeśli panel pokaże licznik z API pod etykietą „pon.–niedz.” liczoną od daty, etykieta nie odda granicy 06:00. Nie diagnozuję tego teraz (frontend przed W5).
-- **`OccupancyCacheKey`.** Jeśli ktoś użyje go do cache'owania licznika tygodniowego, w poniedziałek między 00:00 a 06:00 klucz wskaże nowy tydzień, a licznik jeszcze stary.
+- **`FinanceWeek.Bounds` (`api/lib/Rezerwo.Finance.Weeks.dll`).** Znane są tylko sygnatury. Nie wiadomo, czy granica wypada o 06:00 i czy `DateTimeKind` to `Utc`. Przy innym `Kind` porównanie z tekstową kolumną `starts_at_utc` przesunie granicę o przesunięcie strefy. Rozstrzygnie test.
+- **`FinanceWeek.LocalDay`.** Jeśli sama przesuwa dzień o 6 godzin, zmienia się też wynik `Availability:61` dla poniedziałku przed 06:00. To istniejące zachowanie, którego REZ-101 nie dotyka, ale nie należy na nim polegać bez testu.
+- **Wywołania `BookingExportKey.Build` i `OccupancyCacheKey.ForOffice`.** Wyszukiwanie tekstowe nie znalazło żadnych, ale pełne sprawdzenie zostało zablokowane. Do potwierdzenia przez LSP `findReferences`.
+- **`OccupancyCacheKey` jako cache licznika.** Gdyby ktoś go użył, w poniedziałek 00:00–06:00 klucz wskaże nowy tydzień, a licznik jeszcze stary.
+- **Brak przypadku DST w testach.** Daty z listopada i grudnia nie obejmują zmiany czasu (uwaga z `.plans/REZ-101-review.md`). Zachowanie `Bounds` przy zmianie czasu jest niesprawdzone.
+- **Inne miejsca w `web/`** (np. etykiety tygodnia w panelu admina) nie zostały sprawdzone w tym przebiegu.
 
 ## rezerwo-e2e
 
@@ -63,19 +59,27 @@ Różnica w stosunku do tygodnia od północy dotyczy wyłącznie okna **poniedz
 
 | Plik | Symbol | Skutek zmiany |
 |---|---|---|
-| `tests/api-rooms.spec.ts:13-23` | test `GET /rooms zwraca uzgodniony zestaw pól sali` | Sprawdza dokładnie 7 kluczy sali. Nie przejdzie po dodaniu pola licznika, niezależnie od reguły tygodnia. Nie sprawdza wartości licznika ani granicy tygodnia. |
-| `playwright.config.ts:6` i `../../.github/workflows/rooms-ci.yml` | projekt `api` | Projekt istnieje tylko przy ustawionym `REZERWO_API_URL`. Workflow CI go nie ustawia, więc test kontraktu nie zepsuje Rooms CI. Zepsuje dopiero ręczne uruchomienie (`README.md:47`). |
-| `tests/fixtures/occupancy-response.ts:1-10` | `occupancyAt`, `occupancyResponse` | Zakłada granicę o północy: przy `2026-12-13T23:00:00Z` (pon. 00:00 w Warszawie) oczekuje `bookings_in_week: 1`. Według `finance-week` ta chwila należy jeszcze do tygodnia 7–14 grudnia, a obie rezerwacje z fixture'a (`22:59:59Z` i `23:00:00Z`) do tego samego tygodnia, czyli wynik to 2. Używa też nazwy `bookings_in_week`. Nie jest nigdzie importowany. |
-| `tests/fixtures/admin-kpi.json:7` | `nextGroupAt` | Zmiana tygodnia o `2027-01-04T00:00:00+01:00`. Według `finance-week` byłoby to `06:00`. Nie jest importowany. |
-| `tests/support/booking-summary.ts:1-6` | `ledgerBucket` | Wyznacza poniedziałek z samej daty i nie wyraża granicy 06:00. Nie jest importowany. |
-| `tests/fixtures/dashboard-calendar.ts:4` | `endDateInclusive: true` | Koniec włącznie, a `finance-week` ma koniec wyłącznie. Nie jest importowany. |
-| `tests/fixtures/finance-csv.ts`, `tests/fixtures/recurring-booking.ts` | — | Same daty co tydzień, bez godzin. Bez wpływu. |
-| `tests/admin-rooms.spec.ts`, `tests/booking.spec.ts` | testy UI | Działają na danych przykładowych frontendu (`README.md:1-3`), bez API. Zmiana w API ich nie dotyczy. |
-| `AGENTS.md:6` | reguła repozytorium | „Do not implement domain changes in this repository”. Logika tygodnia należy do `rezerwo-app`, a tutaj można co najwyżej dostosować kontrakt. |
+| `tests/api-rooms.spec.ts:14-22` | test `GET /rooms zwraca uzgodniony zestaw pól sali` | Sprawdza dokładną listę 7 kluczy sali. Nie przejdzie po dodaniu `weekly_booking_count`, niezależnie od reguły tygodnia. Nie sprawdza wartości licznika. |
+| `playwright.config.ts:23-25` | projekt `api` | Rejestrowany tylko przy ustawionym `REZERWO_API_URL`. |
+| `../../.github/workflows/rooms-ci.yml:48` | krok `npm test` w e2e | Uruchamiany bez `REZERWO_API_URL`, więc test kontraktu nie zepsuje CI. Zepsuje dopiero uruchomienie ręczne z API. |
+| `tests/fixtures/occupancy-response.ts:1-10` | `occupancyAt`, `occupancyResponse` | Zakłada północ: przy `2026-12-13T23:00:00Z` (pon. 00:00 w Warszawie) oczekuje `bookings_in_week: 1`. Przy 06:00 obie rezerwacje (`22:59:59Z`, `23:00:00Z`) należą do tygodnia 7–14 grudnia, więc wynik to 2. Inna nazwa pola. Nieimportowany. |
+| `tests/support/booking-summary.ts:1-5` | `ledgerBucket` | Poniedziałek wyznaczany z samej daty, nie wyrazi 06:00. Nieimportowany. |
+| `tests/fixtures/admin-kpi.json:4-7` | `nextGroupAt` | `2027-01-04T00:00:00+01:00`, czyli północ. Przy `finance-week` byłoby 06:00. Nieużywany. |
+| `tests/fixtures/dashboard-calendar.ts:1-5` | `endDateInclusive: true` | Koniec włącznie, a `finance-week` ma koniec wyłącznie. Nieimportowany. |
+| `tests/fixtures/finance-csv.ts:1-12` | `financeCsv` | Wiersze z samą datą, więc nie wyrażą podziału o 06:00. Eksporty są poza zakresem. Nieimportowany. |
+| `tests/fixtures/recurring-booking.ts:1-5` | `weeklySeries` | Środy, daleko od granicy. Bez wpływu. |
+| `tests/admin-rooms.spec.ts:3-29` | `pokazuje sale biura i przełącza miasta` | Sprawdza 4 nagłówki tabeli. Nowa kolumna w UI by go zepsuła, ale UI jest poza zakresem REZ-101. Działa na danych przykładowych, bez API. |
+| `tests/booking.spec.ts:3-25` | testy rezerwacji | Brak asercji dat i tygodni. Bez wpływu. |
+| `AGENTS.md:6` | reguła repozytorium | Logiki domenowej nie implementuje się tutaj. Najwyżej dostosowanie kontraktu. |
+
+Żaden spec nie importuje plików z `tests/fixtures/` ani `tests/support/`.
 
 ### Przypuszczenia
 
-- Jeśli zadanie UI z REZ-100 użyje fixture'ów `occupancy-response`, `admin-kpi` lub `ledgerBucket` jako wzorca, testy panelu będą oczekiwać zmiany tygodnia o północy i nie przejdą z poprawną implementacją od 06:00.
+- Aplikacje booking i admin w testach e2e nie wołają `GET /rooms` (na podstawie `README.md:3`, kodu frontendu nie sprawdzano w tym repo).
+- `rooms-ci.yml` w katalogu nadrzędnym to jedyny pipeline dla tego repo. Nie jest wersjonowany razem z nim.
+- Jeśli zadanie UI (REZ-100) użyje fixture'ów `occupancy-response`, `admin-kpi` lub `ledgerBucket` jako wzorca, testy będą oczekiwać zmiany tygodnia o północy.
+- Grupy `P52`/`P53`/`P01` w `admin-kpi.json` wyglądają na tygodnie ISO, a nie finansowe. Nie jest to udokumentowane.
 
 ## rezerwo-reports
 
@@ -83,29 +87,33 @@ Różnica w stosunku do tygodnia od północy dotyczy wyłącznie okna **poniedz
 
 | Plik | Symbol | Skutek zmiany |
 |---|---|---|
-| `definicje.md:5-7,9-11` | definicja „Week” i „Bookings in a week” | Tydzień od pon. 00:00 do końca niedzieli w strefie biura. Sprzeczne z `finance-week` w oknie pon. 00:00–05:59. |
-| `definicje.md:3` | wymóg spójności | „Other systems that show these same figures should give the same results”. Jeśli API przyjmie 06:00, a raport zostanie przy 00:00, ta reguła zostanie złamana. |
-| `definicje.md:21-23` | nazwa pola | API i eksporty mają nazywać metrykę `bookings_in_week`, a plan REZ-101 używa `weekly_booking_count`. |
-| `raport_tygodniowy.py:20-25` | `_week_bounds` | `time.min`, czyli granice od pon. 00:00 lokalnego do następnego pon. 00:00 (koniec wyłącznie). Zmiana na 06:00 wymaga zmiany tej funkcji. |
-| `raport_tygodniowy.py:59-64` | `rows_for_report` | Bieżący tydzień wyznacza z daty lokalnej `now`. Przy 06:00 w poniedziałek przed 06:00 musiałby wskazywać poprzedni tydzień. Dziś wskazuje nowy. |
-| `raport_tygodniowy.py:43-54` | zapytania | Czyta bezpośrednio tabele `rooms`, `offices`, `bookings` z bazy aplikacji, a nie API. Nowe pole w `/rooms` go nie dotyczy. |
-| `tests/test_raport.py:43-54` | `test_report_shows_new_week_at_0030_on_monday_office_time` | Asercja `:54` oczekuje 2 w pon. 00:30 w Warszawie. Przy 06:00 trwa jeszcze poprzedni tydzień, wynik to 1, więc test nie przejdzie. |
-| `tests/test_raport.py:65-75` | `test_boundary_and_dst_week_end_are_local_boundaries` | `:70`: rezerwacja `2026-12-13T23:00:00Z` (pon. 00:00 w Warszawie) przy 06:00 należy do tygodnia 7–14 grudnia, wynik to 2 zamiast 1. `:75`: `2026-03-29T22:00:00Z` (pon. 30 marca 00:00 czasu letniego) podobnie, wynik to 2 zamiast 1. Test nie przejdzie w obu miejscach. |
-| `tests/test_raport.py:36-40,57-62,78-98` | pozostałe testy | Rezerwacje o 09:00 UTC, czyli 10:00 w Warszawie, poza oknem różnicy. Bez wpływu. `:91-98` utrwala nazwę `bookings_in_week`. |
-| `raport_tygodniowy.py:70-72` | `rows_as_json` | Klucz `bookings_in_week`. Jeśli metryka w API ma być „tą samą”, nazwy się rozjeżdżają. |
-| `sql/manager_digest.sql:1-8` | `cutoff` | Tydzień od lokalnej daty poniedziałku (`booking_day_local`), więc granularność dzienna nie wyrazi 06:00. Tabela `room_occupancy_day` nie istnieje w migracjach aplikacji. |
-| `sql/room_history.sql:3` | `strftime('%Y-P%W')` | Tydzień od poniedziałku według daty, ta sama tabela `room_occupancy_day`. Nie wyrazi 06:00. |
-| `sql/office_utilization.sql:3` | `date_trunc('week', …)` | Obcięcie do poniedziałku o północy. Składnia (`date_trunc`, `AT TIME ZONE`, `::date`) i tabela `booking_fact` nie pochodzą ze schematu SQLite aplikacji. |
-| `exports/finance_partition.py:4-9`, `tests/test_export_contract.py:6-8` | `partition_key` | Okresy 7-dniowe z samej daty, od poniedziałku 2025-01-06. Test utrwala zmianę okresu na granicy dat 12/13 stycznia, czyli o północy. Nie wyrazi 06:00. |
-| `exports/rolling_activity.py:4-5`, `sql/data_freshness.sql:3` | ostatnie 7 dni | Okno kroczące, niezależne od początku tygodnia. Bez wpływu. |
+| `definicje.md:7,11` | definicje „Week” i „Bookings in a week” | Tydzień od pon. 00:00 lokalnie. Sprzeczne z `finance-week`. |
+| `definicje.md:3` | wymóg spójności | Inne systemy pokazujące te same liczby mają dawać te same wyniki. Zmiana tylko w API łamie ten wymóg w oknie pon. 00:00–05:59. |
+| `definicje.md:23` | nazwa metryki | Wymaga `bookings_in_week` w API i eksportach. Plan REZ-101 używa `weekly_booking_count`. |
+| `raport_tygodniowy.py:20-25` | `_week_bounds` | Granice o `time.min` (00:00). Przejście na 06:00 wymaga zmiany tej funkcji. |
+| `raport_tygodniowy.py:63` | `rows_for_report` | Bieżący tydzień z `now.astimezone(zone).date()`. W pon. przed 06:00 wskazuje nowy tydzień, a przy `finance-week` powinien wskazywać poprzedni. |
+| `raport_tygodniowy.py:72` | `rows_as_json` | Klucz `bookings_in_week`, ten sam konflikt nazw. |
+| `raport_tygodniowy.py:87-93` | `--tydzien` | „Dowolny dzień tygodnia”. Przy 06:00 podanie poniedziałku jest niejednoznaczne. |
+| `tests/test_raport.py:54` | `test_report_shows_new_week_at_0030_on_monday_office_time` | `now = 2026-12-13T23:30Z` (pon. 00:30 w Warszawie). Oczekuje 2. Przy 06:00 trwa tydzień 7–14 grudnia, w którym jest tylko rezerwacja z 11 grudnia, więc wynik to 1. **Test nie przejdzie.** |
+| `tests/test_raport.py:70` | `test_boundary_and_dst_week_end_are_local_boundaries` | Rezerwacje `2026-12-13T22:59:59Z` i `23:00:00Z`. Przy 06:00 obie są w tygodniu 7 grudnia, więc wynik to 2 zamiast 1. **Test nie przejdzie.** |
+| `tests/test_raport.py:75` | ten sam test, część z DST | Tydzień 23 marca 2026. Koniec przy 06:00 to 30 marca 06:00 CEST (`04:00Z`), więc obie rezerwacje (`21:59:59Z`, `22:00:00Z`) są w środku. Wynik to 2 zamiast 1. **Test nie przejdzie.** |
+| `tests/test_raport.py:36-40,57-62,78-98` | pozostałe testy | Rezerwacje o 09:00 UTC, poza oknem różnicy. Przechodzą. `:91-98` utrwala nazwę `bookings_in_week`. |
+| `tests/test_export_contract.py:6-8`, `exports/finance_partition.py:4-9` | `partition_key` | Okresy 7-dniowe z samej daty (od 2025-01-06). Test przechodzi przy każdej regule, ale funkcja nie wyrazi 06:00. |
+| `sql/manager_digest.sql:2-7` | `cutoff`, zliczanie | Poniedziałek z daty (`strftime('%w')`), dzienna granularność `booking_day_local`. Nie wyrazi 06:00. |
+| `sql/room_history.sql:3` | `strftime('%Y-P%W', …)` | Tydzień od poniedziałku według daty. Nie wyrazi 06:00. |
+| `sql/office_utilization.sql:3` | `date_trunc('week', … AT TIME ZONE …)` | Składnia PostgreSQL, obcięcie do pon. 00:00. Tabela `booking_fact` spoza schematu aplikacji. |
+| `sql/data_freshness.sql:3`, `exports/rolling_activity.py:4-5` | ostatnie 7 dni | Okno kroczące, niezależne od początku tygodnia. Bez wpływu. |
+| `AGENTS.md:3` vs `../rezerwo-app/api/db/migrations/001_init.up.sql`, `002_billing.up.sql` | schemat | Raporty mają korzystać tylko ze schematu SQLite aplikacji, a `room_occupancy_day`, `room_source` i `booking_fact` nie występują w migracjach. Tylko `raport_tygodniowy.py` czyta rzeczywisty schemat. |
 
 ### Przypuszczenia
 
-- Pliki `sql/*.sql` korzystają z tabel spoza schematu aplikacji (`room_occupancy_day`, `booking_fact`, `room_source`), więc prawdopodobnie działają w innej hurtowni danych. Jeśli ich wyniki trafiają do tych samych odbiorców co licznik z API, liczby w poniedziałek rano będą się różnić.
-- `--tydzien RRRR-MM-DD` wybiera tydzień po dacie. Przy regule 06:00 dla dat innych niż poniedziałek wynik się nie zmieni. Jeśli ktoś poda poniedziałek, zostanie wybrany tydzień zaczynający się tego dnia o 06:00, co jest raczej zgodne z intencją. Nie jest to opisane w `definicje.md`.
+- Pliki `sql/*.sql` prawdopodobnie działają w innej hurtowni danych (inne tabele, składnia PostgreSQL) albo są nieużywane. W repo nie ma do nich odwołań. Jeśli trafiają do tych samych odbiorców co licznik z API, liczby w poniedziałek rano będą się różnić.
+- Czy raport ma przejść na 06:00, czy pozostać „tygodniem kalendarzowym” od 00:00, to decyzja biznesowa, nie techniczna.
+- Wyliczenia zakładają strefy Europe/Warsaw (CET/CEST, zmiana 2026-03-29) i Europe/Lisbon (WET/WEST). Testów nie uruchomiono.
 
 ## Decyzje do podjęcia poza kodem
 
-1. Czy `finance-week` (06:00) i „Bookings in a week” z `definicje.md` (00:00) to ta sama metryka? Jeśli tak, która definicja obowiązuje i czy zmieniamy raport oraz jego testy?
+1. Czy `finance-week` (06:00) i „Bookings in a week” z `rezerwo-reports/definicje.md` (00:00) to ta sama metryka? Jeśli tak, którą definicję stosujemy i czy w ramach REZ-101 zmieniamy raport oraz `tests/test_raport.py`?
 2. Nazwa pola w API: `weekly_booking_count` (plan) czy `bookings_in_week` (`definicje.md:23`)?
-3. Czy w REZ-101 aktualizujemy listę kluczy w `rezerwo-e2e/tests/api-rooms.spec.ts`, czy zostawiamy to osobnej zmianie?
+3. Czy w REZ-101 aktualizujemy listę kluczy w `rezerwo-e2e/tests/api-rooms.spec.ts`?
+4. Czy dodajemy do kryteriów akceptacji przypadki, które odróżniają 06:00 od 00:00 (pon. 00:00–05:59 lokalnie) i przypadek DST?
