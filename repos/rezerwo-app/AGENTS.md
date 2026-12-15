@@ -26,7 +26,7 @@ The three projects are inline copies in this checkout. They are not clones to sy
 - `../rezerwo-e2e` - end-to-end tests.
 - `../rezerwo-reports` - report definitions.
 
-Do not fetch, pull, or push the original Rezerwo project repositories. For the workshop fork, follow [the root instructions](../../AGENTS.md) and `/PR`; do not push to the workshop upstream. Do not refresh a local wiki snapshot. If OpenWiki is needed, wait until the participant connects MCP.
+Do not fetch, pull, or push the original Rezerwo project repositories. For the workshop fork, follow [the root instructions](../../AGENTS.md) and `/PR`; do not push to the workshop upstream. Do not refresh a local wiki snapshot. The OpenWiki MCP server is connected: you may use `openwiki_search` and `openwiki_read` (wiki `workshop`) to look up domain and policy rules, and cite the page and section you used.
 
 User-visible changes usually require checking the tests in `../rezerwo-e2e`.
 
@@ -36,4 +36,4 @@ Do not look up or start the Docker LSP at the beginning of a task. Wait until th
 
 ## Week policy
 
-Do not answer the open question in `.plans/REZ-101.md` from Git history, from `.docker` service data, or from a local wiki snapshot. The policy source is only the OpenWiki MCP connection, after the participant asks to add it.
+Do not take the week policy from Git history, from `.docker` service data, or from a local wiki snapshot. The only policy source is OpenWiki MCP: `openwiki/week-policy.md`, section `finance-week`.
