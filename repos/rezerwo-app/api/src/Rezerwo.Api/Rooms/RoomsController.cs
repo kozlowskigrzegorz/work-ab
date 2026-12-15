@@ -29,32 +29,7 @@ public class RoomsController(Db db, TimeProvider time) : ControllerBase
             )
         ).ToList();
 
-        var now = time.GetUtcNow();
-        var counts = new Dictionary<int, int>();
-        foreach (var office in rows.GroupBy(r => (r.office_id, r.time_zone)))
-        {
-            var (start, endExclusive) = CurrentFinanceWeekUtc(
-                now,
-                TimeZoneInfo.FindSystemTimeZoneById(office.Key.time_zone)
-            );
-            var officeCounts = await c.QueryAsync<RoomBookingCount>(
-                "SELECT room_id, COUNT(*) AS booking_count FROM bookings "
-                    + "WHERE status='confirmed' AND starts_at_utc >= @start "
-                    + "AND starts_at_utc < @endExclusive "
-                    + "AND room_id IN (SELECT id FROM rooms WHERE office_id=@officeId) "
-                    + "GROUP BY room_id",
-                new
-                {
-                    start,
-                    endExclusive,
-                    officeId = office.Key.office_id,
-                }
-            );
-            foreach (var row in officeCounts)
-                counts[(int)row.room_id] = (int)row.booking_count;
-        }
-
-        return rows.Select(r => new
+        var filtered = rows.Select(r => new
             {
                 r,
                 Equipment = JsonSerializer.Deserialize<string[]>(r.equipment ?? "[]")
@@ -64,16 +39,46 @@ public class RoomsController(Db db, TimeProvider time) : ControllerBase
                 equipment is null
                 || r.Equipment.Contains(equipment, StringComparer.OrdinalIgnoreCase)
             )
-            .Select(r => new Room(
-                r.r.id,
-                r.r.office_id,
-                r.r.name,
-                r.r.capacity,
-                r.r.hourly_rate_minor,
-                r.Equipment.Length > 0 ? r.Equipment : null,
-                r.r.is_active != 0,
-                counts.GetValueOrDefault(r.r.id)
-            ));
+            .ToList();
+
+        var now = time.GetUtcNow();
+        var counts = new Dictionary<int, int>();
+        foreach (var office in filtered.GroupBy(r => (r.r.office_id, r.r.time_zone)))
+        {
+            var (start, endExclusive) = CurrentFinanceWeekUtc(
+                now,
+                TimeZoneInfo.FindSystemTimeZoneById(office.Key.time_zone)
+            );
+            // Untyped query on purpose: for an empty result Microsoft.Data.Sqlite reports the
+            // COUNT(*) column type as byte[], so a typed record (long, long) cannot be
+            // materialized and the endpoint returned 500. Rooms without rows default to 0.
+            var officeCounts = await c.QueryAsync(
+                "SELECT room_id, COUNT(*) AS booking_count FROM bookings "
+                    + "WHERE status='confirmed' AND starts_at_utc >= @start "
+                    + "AND starts_at_utc < @endExclusive "
+                    + "AND room_id IN @roomIds "
+                    + "GROUP BY room_id",
+                new
+                {
+                    start,
+                    endExclusive,
+                    roomIds = office.Select(r => r.r.id).ToArray(),
+                }
+            );
+            foreach (IDictionary<string, object> row in officeCounts)
+                counts[Convert.ToInt32(row["room_id"])] = Convert.ToInt32(row["booking_count"]);
+        }
+
+        return filtered.Select(r => new Room(
+            r.r.id,
+            r.r.office_id,
+            r.r.name,
+            r.r.capacity,
+            r.r.hourly_rate_minor,
+            r.Equipment.Length > 0 ? r.Equipment : null,
+            r.r.is_active != 0,
+            counts.GetValueOrDefault(r.r.id)
+        ));
     }
 
     // Finance week (OpenWiki workshop, week-policy.md#finance-week): Monday 06:00 office-local
@@ -138,4 +143,3 @@ file sealed record RoomRow(
     string time_zone
 );
 
-file sealed record RoomBookingCount(long room_id, long booking_count);

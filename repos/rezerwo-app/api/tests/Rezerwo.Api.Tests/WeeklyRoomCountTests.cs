@@ -212,14 +212,148 @@ public sealed class WeeklyRoomCountTests
         Assert.That(body, Does.Not.Contain(Field));
     }
 
+    // Regression: an office with no confirmed bookings in its week made the COUNT query return
+    // no rows; Microsoft.Data.Sqlite then reports the COUNT column as byte[], the typed Dapper
+    // record could not be materialized and GET /rooms returned 500.
+    [Test]
+    public async Task Office_without_bookings_in_week_next_to_office_with_bookings_returns_zeros()
+    {
+        using var app = await StartAsync();
+        InsertBooking(app, 1, "2026-11-25T10:00:00Z");
+        using var client = CreateClient(app);
+
+        var counts = await GetCounts(client, "/rooms");
+
+        Assert.That(
+            counts,
+            Is.EquivalentTo(new Dictionary<int, int>
+            {
+                [1] = 1, [2] = 0, [3] = 0, [4] = 0, [5] = 0,
+                [7] = 0, [8] = 0, [9] = 0,
+            })
+        );
+    }
+
+    // Default seed clock 2026-12-01T09:00:00Z (Tuesday): week 2026-11-30 06:00 local to
+    // 2026-12-07 06:00 local. Seed adds 20 confirmed bookings on 2-6 December, 4 per room 1-5;
+    // Lizbona has none (the empty-result case).
+    [Test]
+    public async Task List_with_default_seed_clock_returns_field_for_every_room()
+    {
+        using var app = new ApiFactory();
+        using var client = CreateClient(app);
+
+        var counts = await GetCounts(client, "/rooms");
+
+        Assert.That(
+            counts,
+            Is.EquivalentTo(new Dictionary<int, int>
+            {
+                [1] = 4, [2] = 4, [3] = 4, [4] = 4, [5] = 4,
+                [7] = 0, [8] = 0, [9] = 0,
+            })
+        );
+    }
+
+    // Monday 05:59 local still belongs to the previous finance week (16-23 November).
+    // Bookings in separate rooms, so a week shifted by one (e.g. without the 06:00 offset)
+    // cannot produce the same total. Seed: historical bookings end on 14 November and
+    // room 6 (17-20 November) is inactive.
+    [TestCase(1, "2026-11-23T04:59:00Z", 1, "2026-11-16T05:00:00Z", 2, "2026-11-23T05:00:00Z")]
+    [TestCase(2, "2026-11-23T05:59:00Z", 7, "2026-11-16T06:00:00Z", 8, "2026-11-23T06:00:00Z")]
+    public async Task Monday_0559_local_belongs_to_previous_week(
+        int officeId,
+        string clock,
+        int previousMondayRoom,
+        string previousMonday0600Local,
+        int thisMondayRoom,
+        string thisMonday0600Local
+    )
+    {
+        using var app = await StartAsync(DateTimeOffset.Parse(clock));
+        InsertBooking(app, previousMondayRoom, previousMonday0600Local);
+        InsertBooking(app, thisMondayRoom, thisMonday0600Local);
+        using var client = CreateClient(app);
+
+        var counts = await GetCounts(client, $"/rooms?officeId={officeId}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(counts[previousMondayRoom], Is.EqualTo(1), "start of 16-23 Nov week");
+            Assert.That(counts[thisMondayRoom], Is.EqualTo(0), "start of the next week");
+        });
+    }
+
+    // Sunday evening local belongs to the week that started on the preceding Monday.
+    [TestCase(1, "2026-11-29T22:00:00Z", 1, "2026-11-23T05:00:00Z", 2, "2026-11-30T05:00:00Z")]
+    [TestCase(2, "2026-11-29T23:30:00Z", 7, "2026-11-23T06:00:00Z", 8, "2026-11-30T06:00:00Z")]
+    public async Task Sunday_evening_local_belongs_to_current_week(
+        int officeId,
+        string clock,
+        int weekStartRoom,
+        string weekStart,
+        int nextWeekRoom,
+        string nextWeekStart
+    )
+    {
+        using var app = await StartAsync(DateTimeOffset.Parse(clock));
+        InsertBooking(app, weekStartRoom, weekStart);
+        InsertBooking(app, nextWeekRoom, nextWeekStart);
+        using var client = CreateClient(app);
+
+        var counts = await GetCounts(client, $"/rooms?officeId={officeId}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(counts[weekStartRoom], Is.EqualTo(1), "start of the current week");
+            Assert.That(counts[nextWeekRoom], Is.EqualTo(0), "start of the next week");
+        });
+    }
+
+    // DST weeks in Warszawa: start and end have different UTC offsets, so the end is not
+    // start + 7 days in UTC. No seed bookings fall in these weeks.
+    // Spring forward (2027-03-28): start 2027-03-22T05:00Z (CET), end 2027-03-29T04:00Z (CEST).
+    // Fall back (2026-10-25): start 2026-10-19T04:00Z (CEST), end 2026-10-26T05:00Z (CET).
+    [TestCase("2027-03-28T12:00:00Z", "2027-03-22T05:00:00Z", "2027-03-29T04:00:00Z")]
+    [TestCase("2026-10-25T12:00:00Z", "2026-10-19T04:00:00Z", "2026-10-26T05:00:00Z")]
+    public async Task Warsaw_week_with_dst_change_uses_local_0600_on_both_boundaries(
+        string clock,
+        string startUtc,
+        string endExclusiveUtc
+    )
+    {
+        var start = DateTimeOffset.Parse(startUtc);
+        var end = DateTimeOffset.Parse(endExclusiveUtc);
+        using var app = await StartAsync(DateTimeOffset.Parse(clock));
+        InsertBooking(app, 1, Iso(start.AddMinutes(-1))); // before start: excluded
+        InsertBooking(app, 2, Iso(start)); // exactly start: counted
+        InsertBooking(app, 3, Iso(end.AddMinutes(-1))); // last minute: counted
+        InsertBooking(app, 4, Iso(end)); // exactly end: excluded
+        using var client = CreateClient(app);
+
+        var counts = await GetCounts(client, "/rooms?officeId=1");
+
+        Assert.That(
+            counts,
+            Is.EquivalentTo(new Dictionary<int, int>
+            {
+                [1] = 0, [2] = 1, [3] = 1, [4] = 0, [5] = 0,
+            })
+        );
+    }
+
+    private static string Iso(DateTimeOffset value) => value.UtcDateTime.ToString("O");
+
     // Starts the app first, so SeedAsync runs with the factory's default clock,
     // then moves the clock to a week without seed bookings. Each test owns a fresh
     // ApiFactory, i.e. its own temporary SQLite file.
-    private static Task<ApiFactory> StartAsync()
+    private static Task<ApiFactory> StartAsync() => StartAsync(Now);
+
+    private static Task<ApiFactory> StartAsync(DateTimeOffset clock)
     {
         var app = new ApiFactory();
         _ = app.Services;
-        app.Clock.AdjustTime(Now);
+        app.Clock.AdjustTime(clock);
         return Task.FromResult(app);
     }
 
