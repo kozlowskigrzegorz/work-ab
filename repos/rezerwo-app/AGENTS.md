@@ -32,7 +32,16 @@ User-visible changes usually require checking the tests in `../rezerwo-e2e`.
 
 ## LSP
 
-Do not look up or start the Docker LSP at the beginning of a task. Wait until the participant asks for LSP. Then follow that command, or the Docker instructions in `../../AGENTS.md`. Do not copy those instructions here.
+For C# code, prefer the built-in LSP tool (csharp-lsp) over `grep` or reading files when you look up methods, symbols, types or usages, and before you refactor:
+
+- signature and return type: `hover`;
+- definition, including types from `api/lib/*.dll`: `goToDefinition`;
+- the methods and classes in a file: `documentSymbol`; finding a symbol by name: `workspaceSymbol`;
+- before you rename, move or delete code: `findReferences`, `goToImplementation`, and `incomingCalls` / `outgoingCalls`.
+
+Use text search for C# only when LSP returns nothing or an error, and say that you did.
+
+This preference covers only the built-in LSP tool. Do not look up or start the Docker LSP at the beginning of a task. Wait until the participant asks for LSP. Then follow that command, or the Docker instructions in `../../AGENTS.md`. Do not copy those instructions here.
 
 ## Week policy
 
