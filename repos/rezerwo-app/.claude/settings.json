@@ -1,18 +1,17 @@
 {
-  "sandbox": {
-    "enabled": false,
-    "autoAllowBashIfSandboxed": false,
-    "failIfUnavailable": true,
-    "allowUnsandboxedCommands": false,
-    "network": {
-      "allowedDomains": [],
-      "deniedDomains": []
-    }
-  },
   "permissions": {
-    "allow": ["Bash(dotnet test *)"],
-    "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./prod.db)"],
-    "ask": ["Bash(git push *)", "PowerShell(git push *)"]
+    "allow": [
+      "Bash(dotnet test *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./prod.db)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "PowerShell(git push *)"
+    ]
   },
   "hooks": {
     "PreToolUse": [
@@ -31,10 +30,29 @@
           {
             "type": "command",
             "command": "powershell.exe",
-            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${CLAUDE_PROJECT_DIR}/.claude/hooks/hook-blokada-prod.ps1"]
+            "args": [
+              "-NoProfile",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-File",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/hook-blokada-prod.ps1"
+            ]
           }
         ]
       }
     ]
+  },
+  "sandbox": {
+    "enabled": false,
+    "failIfUnavailable": true,
+    "autoAllowBashIfSandboxed": false,
+    "allowUnsandboxedCommands": false,
+    "network": {
+      "allowedDomains": [],
+      "deniedDomains": []
+    }
+  },
+  "enabledPlugins": {
+    "csharp-lsp@claude-plugins-official": true
   }
 }
